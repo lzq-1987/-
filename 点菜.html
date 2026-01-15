@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>💓 宝贝的专属投喂单 💓</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { 
+            background: linear-gradient(180deg, #fff5f6 0%, #ffeef2 100%);
+            font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+            user-select: none;
+        }
+        .pink-gradient { background: linear-gradient(135deg, #ffafbd 0%, #ffc3a0 100%); }
+        .glass { background: rgba(255, 255, 255, 0.7); backdrop-filter: blur(10px); border-t: 1px solid rgba(255, 255, 255, 0.3); }
+        .card-shadow { box-shadow: 0 10px 20px rgba(255, 175, 189, 0.12); }
+        .pink-btn { background: #ff758c; color: white; transition: all 0.2s; }
+        .pink-btn:active { transform: scale(0.95); }
+        .modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: flex-end; }
+        .modal-up { animation: slideUp 0.3s ease-out; }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+        .tag-active { background: #fff5f6 !important; border-color: #ff758c !important; color: #ff758c !important; font-weight: bold; }
+        .heart { position: absolute; pointer-events: none; animation: fly 1s ease-out forwards; z-index: 2000; }
+        @keyframes fly { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: translateY(-100px) rotate(20deg) scale(2); } }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+    <div id="optionModal" class="modal">
+        <div class="modal-content modal-up bg-white w-full rounded-t-[40px] p-8 pb-10">
+            <div class="w-12 h-1 bg-pink-100 rounded-full mx-auto mb-6"></div>
+            <h2 id="modalTitle" class="text-xl font-bold text-pink-600 text-center mb-6">定制口味</h2>
+            
+            <div class="space-y-6">
+                <div>
+                    <p class="text-pink-400 text-sm mb-3 font-medium italic">🌶️ 辣度/口味 (多选)</p >
+                    <div class="flex gap-2 flex-wrap" id="tasteTags">
+                        <button onclick="toggleTag(this)" class="tag px-4 py-2 border border-pink-50 rounded-full text-gray-500 text-xs bg-gray-50">不要辣</button>
+                        <button onclick="toggleTag(this)" class="tag px-4 py-2 border border-pink-50 rounded-full text-gray-500 text-xs bg-gray-50">微辣</button>
+                        <button onclick="toggleTag(this)" class="tag px-4 py-2 border border-pink-50 rounded-full text-gray-500 text-xs bg-gray-50">中辣</button>
+                        <button onclick="toggleTag(this)" class="tag px-4 py-2 border border-pink-50 rounded-full text-gray-500 text-xs bg-gray-50">偏甜口</button>
+                    </div>
+                </div>
+                <div>
+                    <p class="text-pink-400 text-sm mb-3 font-medium italic">🥗 宝贝忌口 (多选)</p >
+                    <div class="flex gap-2 flex-wrap" id="avoidTags">
+                        <button onclick="toggleTag(this)" class="tag px-4 py-2 border border-pink-50 rounded-full text-gray-500 text-xs bg-gray-50">不要葱</button>
+                        <button onclick="toggleTag(this)" class="tag px-4 py-2 border border-pink-50 rounded-full text-gray-500 text-xs bg-gray-50">不要香菜</button>
+                        <button onclick="toggleTag(this)" class="tag px-4 py-2 border border-pink-50 rounded-full text-gray-500 text-xs bg-gray-50">少盐少油</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="flex gap-3 mt-8">
+                <button onclick="closeModal()" class="flex-1 bg-gray-100 text-gray-400 py-4 rounded-3xl font-bold">先不吃了</button>
+                <button onclick="confirmPick()" class="flex-[2] pink-btn py-4 rounded-3xl font-bold shadow-lg">加入清单</button>
+            </div>
+        </div>
+    </div>
+
+    <header class="pink-gradient p-10 text-white text-center shrink-0">
+        <h1 class="text-2xl font-black tracking-widest">🌸 专属投喂清单 🌸</h1>
+        <p class="text-[10px] opacity-90 mt-2 font-light">想吃什么点什么，大厨为你承包</p >
+    </header>
+
+    <main class="flex-1 overflow-y-auto p-5 pb-32 space-y-8" id="menuBox"></main>
+
+    <footer class="fixed bottom-0 inset-x-0 p-5 glass flex items-center justify-between z-50">
+        <div class="flex items-center gap-3">
+            <div class="w-12 h-12 rounded-2xl bg-white shadow-inner flex items-center justify-center text-2xl animate-bounce">🍱</div>
+            <p class="text-pink-500 font-black">已选 <span id="countText">0</span> 道菜</p >
+        </div>
+        <button onclick="sendOrder()" class="pink-btn px-8 py-3.5 rounded-2xl font-black text-sm tracking-widest shadow-lg">选好了发给臭宝</button>
+    </footer>
+
+    <script>
+        const foods = [
+            { id:1, c:'肉食主义', n:'可乐鸡翅', i:'🍗', d:'甜香软糯，爱心满满' },
+            { id:2, c:'肉食主义', n:'糖醋排骨', i:'🍖', d:'酸甜适中，软烂入味' },
+            { id:3, c:'肉食主义', n:'红烧肉', i:'🥩', d:'肥而不腻，米饭杀手' },
+            { id:4, c:'肉食主义', n:'徽州刀板香', i:'🥓', d:'咸鲜入骨，地道风味' },
+            { id:5, c:'肉食主义', n:'鱼香肉丝', i:'🥕', d:'经典下饭，老少皆宜' },
+            { id:6, c:'肉食主义', n:'软糯粉蒸肉', i:'🍱', d:'糯而清香，入口即化' },
+            { id:7, c:'肉食主义', n:'锅包肉', i:'🥘', d:'外酥里嫩，酸甜过瘾' },
+            { id:8, c:'肉食主义', n:'无为板鸭', i:'🦆', d:'皮酥肉嫩，百年非遗' },
+            { id:9, c:'健康蔬菜', n:'西红柿炒蛋', i:'🍳', d:'家的味道，永远的神' },
+            { id:10, c:'健康蔬菜', n:'问政山笋', i:'🎋', d:'徽州山珍，脆嫩鲜香' },
+            { id:11, c:'健康蔬菜', n:'蒜蓉西兰花', i:'🥦', d:'健康低卡，保持美丽' },
+            { id:12, c:'健康蔬菜', n:'手撕包菜', i:'🥬', d:'酸辣干香，爽脆无比' },
+            { id:13, c:'鲜美水产', n:'徽州臭鳜鱼', i:'🐟', d:'徽菜灵魂，闻臭吃香' },
+            { id:14, c:'鲜美水产', n:'蒜蓉粉丝虾', i:'🦐', d:'鲜甜Q弹，蒜香浓郁' },
+            { id:15, c:'暖胃汤甜', n:'银耳莲子羹', i:'🍯', d:'润肺养生，甜到心里' }
+            // 可在此继续按此格式添加至30道
+        ];
+
+        let cart = [];
+        let curFood = null;
+
+        function render() {
+            const urlO = new URLSearchParams(window.location.search).get('o');
+            if(urlO) return showFinal(urlO);
+
+            const cats = [...new Set(foods.map(f=>f.c))];
+            const box = document.getElementById('menuBox');
+            box.innerHTML = cats.map(c => `
+                <section>
+                    <h2 class="text-pink-400 font-black text-sm mb-4 italic pl-1"># ${c}</h2>
+                    <div class="grid grid-cols-1 gap-4">${foods.filter(f=>f.c===c).map(f=>`
+                        <div class="bg-white/70 p-4 rounded-[28px] flex items-center gap-4 card-shadow border border-white">
+                            <div class="text-3xl bg-white w-14 h-14 rounded-2xl flex items-center justify-center shadow-sm">${f.i}</div>
+                            <div class="flex-1">
+                                <h3 class="font-bold text-gray-700 text-sm">${f.n}</h3>
+                                <p class="text-[9px] text-pink-300 mt-0.5">${f.d}</p >
+                            </div>
+                            <div class="flex flex-col items-end gap-1">
+                                <button onclick="openPick(${f.id}, event)" class="pink-btn w-10 h-10 rounded-xl flex items-center justify-center text-xl shadow-md">+</button>
+                                ${getQ(f.id) > 0 ? `<button onclick="removeItem(${f.id})" class="text-[9px] text-pink-200 mt-1 underline italic">不要了</button>` : ''}
+                            </div>
+                        </div>
+                    `).join('')}</div>
+                </section>
+            `).join('');
+            document.getElementById('countText').innerText = cart.length;
+        }
+
+        function getQ(id) { return cart.filter(i=>i.id===id).length; }
+
+        function removeItem(id) {
+            const index = cart.findLastIndex(i => i.id === id);
+            if (index > -1) cart.splice(index, 1);
+            render();
+        }
+
+        function openPick(id, e) {
+            curFood = foods.find(f=>f.id===id);
+            document.getElementById('modalTitle').innerText = `定制 ${curFood.n}`;
+            document.querySelectorAll('.tag').forEach(t => t.classList.remove('tag-active'));
+            document.getElementById('optionModal').style.display = 'flex';
+            
+            const h = document.createElement('div'); h.innerHTML='💗'; h.className='heart';
+            h.style.left=e.clientX+'px'; h.style.top=e.clientY+'px'; document.body.appendChild(h);
+            setTimeout(()=>h.remove(), 1000);
+        }
+
+        function closeModal() {
+            document.getElementById('optionModal').style.display = 'none';
+        }
+
+        function toggleTag(el) { el.classList.toggle('tag-active'); }
+
+        function confirmPick() {
+            const activeTags = Array.from(document.querySelectorAll('.tag-active')).map(t => t.innerText);
+            cart.push({ ...curFood, tags: activeTags.length > 0 ? activeTags : ['默认口味'] });
+            closeModal();
+            render();
+        }
+
+        function sendOrder() {
+            if(!cart.length) return alert("宝贝先选几道菜呀~ 💗");
+            const data = btoa(encodeURIComponent(JSON.stringify(cart.map(i=>[i.id, i.tags]))));
+            const url = location.origin + location.pathname + '?o=' + data;
+            
+            const t = document.createElement('textarea');
+            t.value = `🌸 臭宝大厨！今日份投喂申请已提交，请查收：\n${url}`;
+            document.body.appendChild(t); t.select(); document.execCommand('copy'); document.body.removeChild(t);
+            alert("清单链接已复制，快去发给大厨吧！");
+            location.href = "weixin://";
+        }
+
+        function showFinal(code) {
+            const raw = JSON.parse(decodeURIComponent(atob(code)));
+            const items = raw.map(d => {
+                const f = foods.find(x=>x.id===d[0]);
+                return `<div class="py-4 border-b border-pink-50 flex justify-between items-center">
+                    <div>
+                        <p class="text-gray-700 font-bold text-sm">${f.n}</p >
+                        <p class="text-[10px] text-pink-400 mt-1 italic">${d[1].join(' · ')}</p >
+                    </div>
+                </div>`;
+            });
+            document.body.innerHTML = `
+                <div class="h-screen flex items-center justify-center p-6 bg-[#fff5f6]">
+                    <div class="bg-white w-full max-w-sm rounded-[40px] p-10 shadow-2xl text-center">
+                        <div class="text-5xl mb-6">🧑‍🍳</div>
+                        <h2 class="text-xl font-black text-pink-500 mb-6">主厨已收到申请</h2>
+                        <div class="text-left space-y-1 mb-8 max-h-60 overflow-y-auto pr-2">${items.join('')}</div>
+                        <p class="text-[10px] text-pink-300 italic mb-8"># 正在精心备餐，请宝贝耐心等待 #</p >
+                        <button onclick="location.href=location.pathname" class="text-pink-300 text-[10px] font-bold underline">我也要点餐</button>
+                    </div>
+                </div>`;
+        }
+
+        render();
+    </script>
+</body>
+</html>
